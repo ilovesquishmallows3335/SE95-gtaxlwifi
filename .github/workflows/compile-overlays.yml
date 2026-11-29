@@ -19,12 +19,12 @@ jobs:
       - name: Install repo
         run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Init official LineageOS 24.0 + maintainer local manifests (minimal sync)
+      - name: Init LineageOS 24.0 + maintainer local manifests
         run: |
           mkdir -p ~/rom && cd ~/rom
           
-          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 \
-            -g all,-notdefault,-device,-kernel,-vendor,-hardware,-platform,-external,-prebuilt,-toolchain,-pdk,-sdk
+          # Full init but shallow
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1
           
           # Add maintainer local manifests
           mkdir -p .repo/local_manifests
@@ -73,30 +73,8 @@ jobs:
           </manifest>
           EOF
           
-          # Sync ONLY what we need for overlays
-          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c \
-            platform/frameworks/base \
-            platform/packages/apps/SystemUI \
-            platform/packages/apps/Settings \
-            platform/packages/apps/Contacts \
-            platform/packages/apps/Dialer \
-            platform/packages/apps/DocumentsUI \
-            platform/packages/apps/Calculator \
-            platform/build/soong \
-            platform/build/blueprint \
-            platform/prebuilts/clang/host/linux-x86 \
-            platform/prebuilts/ninja/linux-x86 \
-            platform/prebuilts/build-tools \
-            platform/prebuilts/rust/linux-x86 \
-            platform/external/alsa-lib \
-            platform/external/alsa-ucm-conf \
-            platform/external/tinyhal \
-            platform/external/libdisplay-info-upstream \
-            platform/prebuilts/mesa-build-dep \
-            platform/external/libcamera \
-            platform/hardware/linaro/libpm \
-            platform/vendor/mainline \
-            platform/prebuilts/mesa-build-dep
+          # Sync everything - depth=1 keeps it small
+          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c
 
       - name: Copy overlay source
         run: cp -r ${{ github.workspace }}/vendor/overlay/SE95 ~/rom/vendor/overlay/
