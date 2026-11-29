@@ -3,8 +3,12 @@ name: Build SE95 SystemUI Overlay (Patch Prebuilt)
 on:
   workflow_dispatch:
     inputs:
-      lineageos_zip:
-        description: 'Path to LineageOS 24 zip (local file or URL)'
+      system_dat_br:
+        description: 'URL to system.new.dat.br (or upload as artifact)'
+        required: false
+        type: string
+      system_transfer_list:
+        description: 'URL to system.transfer.list'
         required: false
         type: string
 
@@ -22,80 +26,86 @@ jobs:
             unzip \
             curl \
             python3 \
+            python3-lz4 \
             openjdk-17-jdk-headless \
-            p7zip-full
+            p7zip-full \
+            brotli
 
-      - name: Get LineageOS image
-        id: get_rom
+      - name: Download sdat2img
         run: |
-          mkdir -p ~/rom
           cd ~/rom
+          curl -o sdat2img.py https://raw.githubusercontent.com/xpirt/sdat2img/master/sdat2img.py
+          chmod +x sdat2img.py
 
-          if [ -n "${{ github.event.inputs.lineageos_zip }}" ]; then
-            # Use provided path/URL
-            INPUT="${{ github.event.inputs.lineageos_zip }}"
-            if [[ "$INPUT" == http* ]]; then
-              echo "Downloading from URL..."
-              curl -L -o lineage.zip "$INPUT"
-            elif [ -f "$INPUT" ]; then
-              echo "Using local file..."
-              cp "$INPUT" lineage.zip
-            else
-              echo "File not found: $INPUT"
-              exit 1
-            fi
-          else
-            # Auto-download latest
-            echo "Auto-downloading latest LineageOS 24 for gtaxlwifi..."
-            LATEST_URL=$(curl -s https://download.lineageos.org/gtaxlwifi | grep -o 'https://mirrorbits.lineageos.org/full/gtaxlwifi/[^"]*\.zip' | head -1)
-            if [ -z "$LATEST_URL" ]; then
-              echo "Could not find download URL"
-              exit 1
-            fi
-            curl -L -o lineage.zip "$LATEST_URL"
+      - name: Get system image files
+        id: get_files
+        run: |
+          mkdir -p ~/rom/system_files
+          cd ~/rom/system_files
+
+          # Download from URLs if provided
+          if [ -n "${{ github.event.inputs.system_dat_br }}" ]; then
+            echo "Downloading system.new.dat.br..."
+            curl -L -o system.new.dat.br "${{ github.event.inputs.system_dat_br }}"
           fi
-          echo "rom_path=~/rom/lineage.zip" >> $GITHUB_OUTPUT
+          if [ -n "${{ github.event.inputs.system_transfer_list }}" ]; then
+            echo "Downloading system.transfer.list..."
+            curl -L -o system.transfer.list "${{ github.event.inputs.system_transfer_list }}"
+          fi
 
-      - name: Extract SystemUI from ROM
+          # Also check for artifact uploads (from previous workflow)
+          # If running manually, user can upload files as artifacts first
+
+          ls -la
+
+      - name: Convert sparse image to raw
         run: |
-          cd ~/rom
-          unzip -o lineage.zip
+          cd ~/rom/system_files
 
-          # Find system image
-          SYSTEM_IMG=$(find . -name "system*.img" -o -name "super*.img" | head -1)
-          if [ -z "$SYSTEM_IMG" ]; then
-            echo "No system image found"
-            find . -type f -name "*.img" | head -20
+          if [ ! -f system.new.dat.br ] || [ ! -f system.transfer.list ]; then
+            echo "ERROR: Missing system.new.dat.br or system.transfer.list"
+            echo "Provide URLs in workflow_dispatch inputs or upload as artifacts"
             exit 1
           fi
-          echo "Found: $SYSTEM_IMG"
+
+          echo "Decompressing system.new.dat.br..."
+          brotli -d system.new.dat.br
+
+          echo "Converting to raw image with sdat2img..."
+          python3 ../sdat2img.py system.transfer.list system.new.dat system.img
+
+          echo "Created system.img: $(ls -lh system.img)"
+
+      - name: Extract SystemUI from system.img
+        run: |
+          cd ~/rom/system_files
 
           # Extract using 7zip
-          7z x "$SYSTEM_IMG" -oextracted 2>/dev/null || true
+          7z x system.img -oextracted 2>/dev/null || true
 
           # Find SystemUI.apk
           SYSUI_APK=$(find extracted -name "SystemUI*.apk" | head -1)
           if [ -z "$SYSUI_APK" ]; then
-            # Try payload.bin
-            PAYLOAD=$(find . -name "payload.bin" | head -1)
-            if [ -n "$PAYLOAD" ]; then
-              python3 -c "
-import sys, subprocess
-result = subprocess.run(['python3', '-m', 'update_payload_extractor', '$PAYLOAD', 'extracted'], capture_output=True, text=True)
-print(result.stdout)
-print(result.stderr, file=sys.stderr)
-"
-              SYSUI_APK=$(find extracted -name "SystemUI*.apk" | head -1)
-            fi
+            # Try common paths
+            for path in \
+              extracted/system/product/overlay/*/SystemUI*.apk \
+              extracted/system/system/product/overlay/*/SystemUI*.apk \
+              extracted/product/overlay/*/SystemUI*.apk \
+              extracted/system_ext/overlay/*/SystemUI*.apk; do
+              if [ -f "$path" ]; then
+                SYSUI_APK="$path"
+                break
+              fi
+            done
           fi
 
           if [ -z "$SYSUI_APK" ]; then
             echo "ERROR: SystemUI.apk not found"
-            find extracted -type f -name "*.apk" | head -20
+            find extracted -type f -name "*.apk" | head -30
             exit 1
           fi
           echo "Found SystemUI: $SYSUI_APK"
-          cp "$SYSUI_APK" systemui-base.apk
+          cp "$SYSUI_APK" ../systemui-base.apk
 
       - name: Build SE95 overlay APK
         run: |
