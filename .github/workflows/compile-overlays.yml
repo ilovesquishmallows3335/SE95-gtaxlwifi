@@ -13,23 +13,46 @@ jobs:
       - name: Install repo
         run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Explore manifest repo structure
+      - name: Explore manifest repo files
         run: |
-          # Check what files exist in the manifest repo
+          echo "=== Files in gtaxlwifi-lineageos (lineage-24.0) ==="
           git ls-tree -r --name-only https://github.com/alessandro-fontana/gtaxlwifi-lineageos lineage-24.0
 
-      - name: Init source (use maintainer's actual manifest)
+      - name: Try init with common manifest names
         run: |
           mkdir -p ~/rom && cd ~/rom
           
-          # Try the actual manifest file name found in exploration
-          # Common: manifest.xml, default.xml, or it might be a local_manifests setup
-          repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 --depth=1
+          # Try each manifest file
+          for m in "manifest.xml" "default.xml" "lineage.xml" "gtaxlwifi.xml" "roomservice.xml" "manifest/default.xml" ".repo/manifest.xml"; do
+            echo "Trying: $m"
+            rm -rf .repo
+            repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 -m "$m" --depth=1 2>&1 | head -5
+            if [ $? -eq 0 ]; then
+              echo "SUCCESS with manifest: $m"
+              MANIFEST_FILE="$m"
+              break
+            fi
+          done
           
-          # If that fails, try with manifest file
-          # repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 -m manifest.xml --depth=1
+          # If none worked, try without -m (uses default.xml)
+          if [ -z "$MANIFEST_FILE" ]; then
+            echo "Trying without -m flag..."
+            rm -rf .repo
+            repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 --depth=1 2>&1 | head -5
+            if [ $? -eq 0 ]; then
+              echo "SUCCESS with default"
+              MANIFEST_FILE="default"
+            fi
+          fi
           
-          # Ensure all required repos are included
+          if [ -z "$MANIFEST_FILE" ]; then
+            echo "ALL MANIFEST ATTEMPTS FAILED"
+            exit 1
+          fi
+
+      - name: Add device tree, kernel, vendor
+        run: |
+          cd ~/rom
           mkdir -p .repo/local_manifests
           cat > .repo/local_manifests/gtaxlwifi.xml << "EOF"
           <?xml version="1.0" encoding="UTF-8"?>
