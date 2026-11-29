@@ -1,4 +1,10 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Inherits SE95 colors from framework overlay -->
+    <color name="sec_primary">#FF00BFA5</color>
+    <color name="sec_primary_dark">#FF008F7A</color>
+    <color name="sec_accent">#FF00E676</color>
+    <color name="sec_bg_dark">#FF1A1A1A</color>
+    <color name="sec_bg_card">#FF242424</color>
+    <color name="sec_text_primary">#FFFFFFFF</color>
+    <color name="sec_text_secondary">#B3FFFFFF</color>
 </resources>

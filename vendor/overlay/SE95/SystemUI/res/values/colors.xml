@@ -1,5 +1,13 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="sec_primary">#FF00BFA5</color>
+    <color name="sec_primary_dark">#FF008F7A</color>
+    <color name="sec_accent">#FF00E676</color>
+    <color name="sec_bg_dark">#FF1A1A1A</color>
+    <color name="sec_bg_card">#FF242424</color>
+    <color name="sec_text_primary">#FFFFFFFF</color>
+    <color name="sec_text_secondary">#B3FFFFFF</color>
+
     <color name="qs_tile_background">@color/sec_bg_card</color>
     <color name="qs_tile_icon_color">@color/sec_text_primary</color>
     <color name="qs_tile_active_background">@color/sec_primary</color>
