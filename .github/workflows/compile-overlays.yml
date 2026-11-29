@@ -10,15 +10,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h
+
       - name: Install repo
         run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Init official LineageOS 24.0 + maintainer local manifests
+      - name: Init official LineageOS 24.0 + maintainer local manifests (minimal sync)
         run: |
           mkdir -p ~/rom && cd ~/rom
           
-          # Official LineageOS 24.0 manifest (Android 17 base)
-          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 \
+            -g all,-notdefault,-device,-kernel,-vendor,-hardware,-platform,-external,-prebuilt,-toolchain,-pdk,-sdk
           
           # Add maintainer local manifests
           mkdir -p .repo/local_manifests
@@ -32,7 +38,7 @@ jobs:
                      remote="github" revision="gtaxlwifi/7.3" clone-depth="1" />
             <project path="external/gtaxl-loader" name="alessandro-fontana/android_external_gtaxl-loader"
                      remote="github" revision="lineage-24.0" />
-            <!-- Mainline device dependencies (also in the device tree"s lineage.dependencies) -->
+            <!-- Mainline device dependencies -->
             <project path="device/mainline/common" name="LineageOS/android_device_mainline_common"
                      remote="github" revision="lineage-24.0" />
             <project path="hardware/mainline/common" name="LineageOS/android_hardware_mainline_common"
@@ -47,7 +53,6 @@ jobs:
                      remote="github" revision="lineage-24.0" />
             <project path="external/linux-firmware-mainline" name="LineageOS/android_external_linux-firmware-mainline"
                      remote="github" revision="lineage-24.0" />
-            <!-- The thermal HAL option of device/mainline/common -->
             <project path="hardware/linaro/libpm" name="LineageOS/android_hardware_linaro_libpm"
                      remote="github" revision="lineage-24.0" />
             <project path="vendor/mainline" name="LineageOS/android_vendor_mainline"
@@ -62,14 +67,36 @@ jobs:
                      remote="github" revision="lineage-24.0" />
             <project path="prebuilts/mesa-build-dep" name="LineageOS/android_prebuilts_mesa-build-dep"
                      remote="github" revision="lineage-24.0" />
-            <!-- TI"s libcamera for Android, with the software ISP the AOSP one lacks -->
             <remove-project name="platform/external/libcamera" />
             <project path="external/libcamera" name="alessandro-fontana/android_external_libcamera"
                      remote="github" revision="lineage-24.0" />
           </manifest>
           EOF
           
-          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c
+          # Sync ONLY what we need for overlays
+          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c \
+            platform/frameworks/base \
+            platform/packages/apps/SystemUI \
+            platform/packages/apps/Settings \
+            platform/packages/apps/Contacts \
+            platform/packages/apps/Dialer \
+            platform/packages/apps/DocumentsUI \
+            platform/packages/apps/Calculator \
+            platform/build/soong \
+            platform/build/blueprint \
+            platform/prebuilts/clang/host/linux-x86 \
+            platform/prebuilts/ninja/linux-x86 \
+            platform/prebuilts/build-tools \
+            platform/prebuilts/rust/linux-x86 \
+            platform/external/alsa-lib \
+            platform/external/alsa-ucm-conf \
+            platform/external/tinyhal \
+            platform/external/libdisplay-info-upstream \
+            platform/prebuilts/mesa-build-dep \
+            platform/external/libcamera \
+            platform/hardware/linaro/libpm \
+            platform/vendor/mainline \
+            platform/prebuilts/mesa-build-dep
 
       - name: Copy overlay source
         run: cp -r ${{ github.workspace }}/vendor/overlay/SE95 ~/rom/vendor/overlay/
