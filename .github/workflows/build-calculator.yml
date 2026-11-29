@@ -1,0 +1,58 @@
+name: Build SE95 Calculator Overlay
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install repo
+        run: sudo apt-get update && sudo apt-get install -y repo
+
+      - name: Init minimal source
+        run: |
+          mkdir -p ~/rom && cd ~/rom
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 \
+            -g all,-notdefault,-device,-kernel,-vendor,-hardware,-platform,-external,-prebuilt,-toolchain,-pdk,-sdk
+          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c \
+            platform/frameworks/base \
+            platform/packages/apps/Calculator \
+            platform/build/soong \
+            platform/prebuilts/clang/host/linux-x86 \
+            platform/prebuilts/ninja/linux-x86 \
+            platform/prebuilts/build-tools \
+            platform/prebuilts/rust/linux-x86
+
+      - name: Add device tree
+        run: |
+          cd ~/rom
+          mkdir -p .repo/local_manifests
+          cat > .repo/local_manifests/gtaxlwifi.xml << "EOF"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <project path="device/samsung/gtaxlwifi" name="alessandro-fontana/android_device_samsung_gtaxlwifi"
+                     remote="github" revision="lineage-24.0" />
+          </manifest>
+          EOF
+          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c
+
+      - name: Copy overlay source
+        run: cp -r ${{ github.workspace }}/vendor/overlay/SE95/Calculator ~/rom/vendor/overlay/
+
+      - name: Build Calculator overlay
+        run: |
+          cd ~/rom
+          source build/envsetup.sh
+          lunch lineage_gtaxlwifi-userdebug
+          mka SE95CalculatorOverlay -j$(nproc)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SE95CalculatorOverlay
+          path: out/target/product/gtaxlwifi/product/overlay/SE95CalculatorOverlay/
+          retention-days: 30
