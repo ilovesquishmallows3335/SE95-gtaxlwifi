@@ -1,4 +1,4 @@
-﻿name: Compile SE95 Overlays (alessandro-fontana source)
+﻿name: Compile SE95 Overlays (alessandro-fontana unofficial LineageOS 24.0)
 
 on:
   workflow_dispatch:
@@ -13,45 +13,49 @@ jobs:
       - name: Install repo
         run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Explore manifest repo
+      - name: Read maintainer repo structure
         run: |
-          # Clone to see what files exist
           git clone --depth=1 --branch lineage-24.0 https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git /tmp/manifest-repo
-          echo "=== Files in manifest repo ==="
-          find /tmp/manifest-repo -type f -name "*.xml" | head -20
-          ls -la /tmp/manifest-repo/
+          echo "=== README.md ==="
+          cat /tmp/manifest-repo/README.md
+          echo ""
+          echo "=== local_manifests/gtaxlwifi.xml ==="
+          cat /tmp/manifest-repo/local_manifests/gtaxlwifi.xml
+          echo ""
+          echo "=== patches/ ==="
+          ls -la /tmp/manifest-repo/patches/
+          echo ""
+          echo "=== tools/ ==="
+          ls -la /tmp/manifest-repo/tools/
 
-      - name: Init source with discovered manifest
+      - name: Determine base manifest and init
         run: |
           mkdir -p ~/rom && cd ~/rom
           
-          # Try to find manifest file from exploration
-          MANIFEST_FILE=""
-          if [ -f /tmp/manifest-repo/manifest.xml ]; then
-            MANIFEST_FILE="manifest.xml"
-          elif [ -f /tmp/manifest-repo/default.xml ]; then
-            MANIFEST_FILE="default.xml"
-          elif [ -f /tmp/manifest-repo/lineage.xml ]; then
-            MANIFEST_FILE="lineage.xml"
-          elif [ -f /tmp/manifest-repo/gtaxlwifi.xml ]; then
-            MANIFEST_FILE="gtaxlwifi.xml"
-          elif [ -f /tmp/manifest-repo/roomservice.xml ]; then
-            MANIFEST_FILE="roomservice.xml"
-          fi
+          # Read the local_manifests to understand dependencies
+          LOCAL_MANIFEST=$(cat /tmp/manifest-repo/local_manifests/gtaxlwifi.xml)
+          echo "Local manifest content:"
+          echo "$LOCAL_MANIFEST"
           
-          if [ -n "$MANIFEST_FILE" ]; then
-            echo "Using manifest: $MANIFEST_FILE"
-            repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 -m "$MANIFEST_FILE" --depth=1
-          else
-            echo "No manifest file found, trying default"
-            repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 --depth=1
-          fi
+          # Check if README mentions base manifest
+          README=$(cat /tmp/manifest-repo/README.md)
+          echo "README content (first 100 lines):"
+          echo "$README" | head -100
           
-          # Add device tree, kernel, vendor
+          # The maintainer likely uses official LineageOS manifest + their local_manifests
+          # For unofficial "LineageOS 24.0" (Android 17), they may track lineage-22 (Android 15) 
+          # or have their own manifest fork. Let us try lineage-22 first.
+          
+          repo init -u https://github.com/LineageOS/android.git -b lineage-22 --depth=1
+          
+          # Apply maintainer local_manifests
           mkdir -p .repo/local_manifests
-          cat > .repo/local_manifests/gtaxlwifi.xml << "EOF"
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
+          cp /tmp/manifest-repo/local_manifests/gtaxlwifi.xml .repo/local_manifests/
+          
+          # Also add device tree, kernel, vendor from maintainer if not already in local_manifests
+          # We will append to the existing local_manifests file
+          cat >> .repo/local_manifests/gtaxlwifi.xml << "EOF"
+          
             <project name="alessandro-fontana/android_device_samsung_gtaxlwifi" path="device/samsung/gtaxlwifi" remote="github" revision="lineage-24.0" />
             <project name="alessandro-fontana/android_kernel_samsung_exynos7870" path="kernel/samsung/exynos7870" remote="github" revision="lineage-24.0" />
             <project name="alessandro-fontana/android_vendor_samsung_gtaxlwifi" path="vendor/samsung/gtaxlwifi" remote="github" revision="lineage-24.0" />
