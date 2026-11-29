@@ -316,47 +316,12 @@ jobs:
           # If download failed, use a minimal prebuilt approach
           if [ ! -f "$FLASH_DIR/META-INF/com/google/android/update-binary" ] || [ ! -s "$FLASH_DIR/META-INF/com/google/android/update-binary" ]; then
             # Create a simple shell-based update-binary wrapper (works on some recoveries)
-            cat > "$FLASH_DIR/META-INF/com/google/android/update-binary" << 'EOF'
-#!/sbin/sh
-# SE95 Overlays TWRP Flashable Installer
-OUTFD=$2
-ZIPFILE=$3
-
-ui_print() { echo -e "ui_print $1\nui_print" > /proc/self/fd/$OUTFD; }
-
-ui_print "Installing SE95 Overlays..."
-ui_print "Target: Samsung Galaxy Tab A 10.1 (gtaxlwifi)"
-ui_print "ROM: LineageOS 24"
-ui_print ""
-
-# Extract and install
-ui_print "Extracting overlay APKs..."
-unzip -o "$ZIPFILE" 'system/*' -d /tmp/se95_install 2>/dev/null
-
-ui_print "Copying to /product/overlay..."
-mkdir -p /product/overlay
-cp -r /tmp/se95_install/system/product/overlay/* /product/overlay/ 2>/dev/null
-chmod 644 /product/overlay/*.apk 2>/dev/null
-chown root:root /product/overlay/*.apk 2>/dev/null
-
-ui_print "Setting SELinux context..."
-restorecon -R /product/overlay 2>/dev/null || chcon -R u:object_r:system_file:s0 /product/overlay 2>/dev/null
-
-ui_print "Cleaning up..."
-rm -rf /tmp/se95_install
-
-ui_print "Done! Reboot to apply overlays."
-EOF
+            printf '#!/sbin/sh\n# SE95 Overlays TWRP Flashable Installer\nOUTFD=$2\nZIPFILE=$3\n\nui_print() { echo -e "ui_print $1\\nui_print" > /proc/self/fd/$OUTFD; }\n\nui_print "Installing SE95 Overlays..."\nui_print "Target: Samsung Galaxy Tab A 10.1 (gtaxlwifi)"\nui_print "ROM: LineageOS 24"\nui_print ""\n\n# Extract and install\nui_print "Extracting overlay APKs..."\nunzip -o "$ZIPFILE" '\''system/*'\'' -d /tmp/se95_install 2>/dev/null\n\nui_print "Copying to /product/overlay..."\nmkdir -p /product/overlay\ncp -r /tmp/se95_install/system/product/overlay/* /product/overlay/ 2>/dev/null\nchmod 644 /product/overlay/*.apk 2>/dev/null\nchown root:root /product/overlay/*.apk 2>/dev/null\n\nui_print "Setting SELinux context..."\nrestorecon -R /product/overlay 2>/dev/null || chcon -R u:object_r:system_file:s0 /product/overlay 2>/dev/null\n\nui_print "Cleaning up..."\nrm -rf /tmp/se95_install\n\nui_print "Done! Reboot to apply overlays."\n' > "$FLASH_DIR/META-INF/com/google/android/update-binary"
             chmod 755 "$FLASH_DIR/META-INF/com/google/android/update-binary"
           fi
 
           # Create updater-script
-          cat > "$FLASH_DIR/META-INF/com/google/android/updater-script" << 'EOF'
-ui_print("Installing SE95 Overlays...");
-package_extract_dir("system", "/");
-set_perm_recursive(0, 0, 0755, 0644, "/product/overlay");
-ui_print("Done!");
-EOF
+          printf 'ui_print("Installing SE95 Overlays...");\npackage_extract_dir("system", "/");\nset_perm_recursive(0, 0, 0755, 0644, "/product/overlay");\nui_print("Done!");\n' > "$FLASH_DIR/META-INF/com/google/android/updater-script"
 
           cd "$FLASH_DIR"
           zip -r ../se95-overlays-twrp.zip .
