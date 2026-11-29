@@ -98,6 +98,9 @@ jobs:
           echo "Extracting system.img with 7zip..."
           7z x "$SYSTEM_IMG" -oextracted 2>/dev/null || true
 
+          echo "=== DEBUG: All APKs found in extracted ==="
+          find extracted -name "*.apk" 2>/dev/null | sort
+
           declare -A APK_PATHS
           # Search more broadly for each APK
           APK_PATHS[SystemUI]=$(find extracted -name "SystemUI*.apk" | head -1)
@@ -123,6 +126,22 @@ jobs:
               extracted/framework/framework-res.apk; do
               if [ -f "$path" ]; then
                 APK_PATHS[framework-res]="$path"
+                break
+              fi
+            done
+          fi
+
+          # If still not found, check other partition images in ROM
+          if [ -z "${APK_PATHS[framework-res]}" ]; then
+            echo "Searching other partition images for framework-res..."
+            for img in $(find . -name "system_ext*.img" -o -name "product*.img" -o -name "vendor*.img" -o -name "system_dlkm*.img" 2>/dev/null | head -10); do
+              echo "Checking $img..."
+              7z x "$img" -oextracted2 2>/dev/null || true
+              FOUND=$(find extracted2 -name "framework-res.apk" | head -1)
+              if [ -n "$FOUND" ]; then
+                echo "Found framework-res in $img: $FOUND"
+                cp "$FOUND" ../framework-res.apk
+                APK_PATHS[framework-res]="$FOUND"
                 break
               fi
             done
