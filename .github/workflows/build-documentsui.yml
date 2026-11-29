@@ -17,7 +17,7 @@ jobs:
         run: |
           mkdir -p ~/rom && cd ~/rom
           repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 \
-            -g all,-notdefault,-device,-kernel,-vendor,-hardware,-platform,-external,-prebuilt,-toolchain,-pdk,-sdk
+            -g all,-notdefault,-device,-kernel,-vendor,-hardware
           repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c \
             platform/frameworks/base \
             platform/packages/apps/DocumentsUI \
