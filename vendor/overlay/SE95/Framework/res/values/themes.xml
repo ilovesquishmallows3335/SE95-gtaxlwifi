@@ -5,7 +5,7 @@
     <style name="Theme.Material.NoActionBar" parent="Theme.Sec.NoActionBar" />
     <style name="Theme.DeviceDefault" parent="Theme.Sec" />
     <style name="Theme.DeviceDefault.Light" parent="Theme.Sec.Light" />
-    <style name="Theme.Sec" parent="Theme.Holo">
+    <style name="Theme.Sec" parent="@android:style/Theme.Holo">
         <item name="colorPrimary">@color/sec_primary</item>
         <item name="colorPrimaryDark">@color/sec_primary_dark</item>
         <item name="colorAccent">@color/sec_accent</item>
@@ -16,13 +16,13 @@
         <item name="android:buttonStyle">@style/Widget.Sec.Button</item>
         <item name="android:editTextStyle">@style/Widget.Sec.EditText</item>
     </style>
-    <style name="Theme.Sec.Light" parent="Theme.Holo.Light">
+    <style name="Theme.Sec.Light" parent="@android:style/Theme.Holo.Light">
         <item name="colorPrimary">@color/sec_primary</item>
         <item name="colorPrimaryDark">@color/sec_primary_dark</item>
         <item name="colorAccent">@color/sec_accent</item>
     </style>
     <style name="Theme.Sec.NoActionBar" parent="Theme.Sec">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>
