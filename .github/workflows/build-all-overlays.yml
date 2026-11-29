@@ -228,41 +228,16 @@ jobs:
             [ -f "$apk" ] && cp "$apk" "$MODULE_DIR/system/product/overlay/"
           done
 
-          cat > "$MODULE_DIR/module.prop" << 'MODULE_EOF'
-id=se95-overlays
-name=SE95 Overlays
-version=1.0
-versionCode=1
-author=Bentley Wagonjack
-description=SE95 themed overlays for LineageOS 24 (gtaxlwifi)
-minMagisk=25000
-MODULE_EOF
+          printf 'id=se95-overlays\nname=SE95 Overlays\nversion=1.0\nversionCode=1\nauthor=Bentley Wagonjack\ndescription=SE95 themed overlays for LineageOS 24 (gtaxlwifi)\nminMagisk=25000\n' > "$MODULE_DIR/module.prop"
 
-          cat > "$MODULE_DIR/post-fs-data.sh" << 'POSTFS_EOF'
-#!/system/bin/sh
-# SE95 Overlays - Magisk Module
-# Overlays are auto-loaded from /product/overlay
-POSTFS_EOF
+          printf '#!/system/bin/sh\n# SE95 Overlays - Magisk Module\n# Overlays are auto-loaded from /product/overlay\n' > "$MODULE_DIR/post-fs-data.sh"
           chmod +x "$MODULE_DIR/post-fs-data.sh"
 
           mkdir -p "$MODULE_DIR/META-INF/com/google/android"
-          cat > "$MODULE_DIR/META-INF/com/google/android/update-binary" << 'UPDATEBIN_EOF'
-#!/sbin/sh
-ui_print "Installing SE95 Overlays..."
-ui_print "Target: Samsung Galaxy Tab A 10.1 (gtaxlwifi)"
-ui_print "ROM: LineageOS 24"
-ui_print ""
-ui_print "Overlays will be placed in /product/overlay"
-ui_print "Reboot to apply changes."
-UPDATEBIN_EOF
+          printf '#!/sbin/sh\nui_print "Installing SE95 Overlays..."\nui_print "Target: Samsung Galaxy Tab A 10.1 (gtaxlwifi)"\nui_print "ROM: LineageOS 24"\nui_print ""\nui_print "Overlays will be placed in /product/overlay"\nui_print "Reboot to apply changes."\n' > "$MODULE_DIR/META-INF/com/google/android/update-binary"
           chmod +x "$MODULE_DIR/META-INF/com/google/android/update-binary"
 
-          cat > "$MODULE_DIR/META-INF/com/google/android/updater-script" << 'UPDATER_EOF'
-ui_print("Installing SE95 Overlays...");
-package_extract_dir("system", "/");
-set_perm_recursive(0, 0, 0755, 0644, "/product/overlay");
-ui_print("Done!");
-UPDATER_EOF
+          printf 'ui_print("Installing SE95 Overlays...");\npackage_extract_dir("system", "/");\nset_perm_recursive(0, 0, 0755, 0644, "/product/overlay");\nui_print("Done!");\n' > "$MODULE_DIR/META-INF/com/google/android/updater-script"
 
           cd "$MODULE_DIR"
           zip -r ../se95-overlays-magisk.zip .
