@@ -16,20 +16,18 @@ jobs:
       - name: Init source (depth=1)
         run: |
           mkdir -p ~/rom && cd ~/rom
-          repo init -u https://android.googlesource.com/platform/manifest -b android-15.0.0_r2 --depth=1 --partial-clone --clone-filter=blob:limit=10M
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 --partial-clone --clone-filter=blob:limit=10M
 
-      - name: Add LineageOS and device tree
+      - name: Add device tree
         run: |
           cd ~/rom
           mkdir -p .repo/local_manifests
-          cat > .repo/local_manifests/lineage.xml << "EOF"
+          cat > .repo/local_manifests/gtaxlwifi.xml << "EOF"
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <remote name="lineage" fetch="https://github.com/LineageOS" />
             <remote name="github" fetch="https://github.com" />
             <project path="device/samsung/gtaxlwifi" name="alessandro-fontana/android_device_samsung_gtaxlwifi"
                      remote="github" revision="lineage-24.0" />
-            <project path="vendor/lineage" name="android_vendor_lineage" remote="lineage" revision="lineage-24.0" />
           </manifest>
           EOF
 
@@ -43,8 +41,7 @@ jobs:
             prebuilts/clang/host/linux-x86 \
             prebuilts/ninja/linux-x86 \
             prebuilts/build-tools \
-            prebuilts/rust/linux-x86 \
-            vendor/lineage
+            prebuilts/rust/linux-x86
 
       - name: Copy overlay source
         run: cp -r ${{ github.workspace }}/vendor/overlay/SE95/SystemUI ~/rom/vendor/overlay/
