@@ -13,19 +13,10 @@ jobs:
       - name: Install repo
         run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Init minimal source
+      - name: Init source (depth=1)
         run: |
           mkdir -p ~/rom && cd ~/rom
-          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 \
-            -g all,-notdefault,-device,-kernel,-vendor,-hardware
-          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c \
-            platform/frameworks/base \
-            platform/packages/apps/Calculator \
-            platform/build/soong \
-            platform/prebuilts/clang/host/linux-x86 \
-            platform/prebuilts/ninja/linux-x86 \
-            platform/prebuilts/build-tools \
-            platform/prebuilts/rust/linux-x86
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1
 
       - name: Add device tree
         run: |
@@ -38,7 +29,18 @@ jobs:
                      remote="github" revision="lineage-24.0" />
           </manifest>
           EOF
-          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c
+
+      - name: Sync only required projects
+        run: |
+          cd ~/rom
+          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c ^
+            platform/frameworks/base ^
+            platform/packages/apps/Calculator ^
+            platform/build/soong ^
+            platform/prebuilts/clang/host/linux-x86 ^
+            platform/prebuilts/ninja/linux-x86 ^
+            platform/prebuilts/build-tools ^
+            platform/prebuilts/rust/linux-x86
 
       - name: Copy overlay source
         run: cp -r ${{ github.workspace }}/vendor/overlay/SE95/Calculator ~/rom/vendor/overlay/
