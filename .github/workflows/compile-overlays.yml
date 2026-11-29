@@ -1,4 +1,4 @@
-﻿name: Compile SE95 Overlays Once
+﻿name: Compile SE95 Overlays (alessandro-fontana source)
 
 on:
   workflow_dispatch:
@@ -6,39 +6,32 @@ on:
 jobs:
   compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install repo tool
-        run: |
-          sudo apt-get update && sudo apt-get install -y repo
+      - name: Install repo
+        run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Init minimal source
+      - name: Init source (alessandro-fontana gtaxlwifi-lineageos)
         run: |
-          mkdir -p ~/lineage && cd ~/lineage
-          repo init -u https://github.com/LineageOS/android.git -b lineage-24 --depth=1 \
-            -g all,-notdefault,-device,-kernel,-vendor,-hardware
-          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c \
-            platform/frameworks/base \
-            platform/packages/apps/SystemUI \
-            platform/packages/apps/Settings \
-            platform/packages/apps/Contacts \
-            platform/packages/apps/Dialer \
-            platform/packages/apps/DocumentsUI \
-            platform/packages/apps/Calculator \
-            platform/build/soong \
-            platform/prebuilts/clang/host/linux-x86 \
-            platform/prebuilts/ninja/linux-x86
+          mkdir -p ~/rom && cd ~/rom
+          # Try direct repo init from his manifest
+          repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24 --depth=1
+          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c
 
       - name: Copy overlay source
-        run: cp -r ${{ github.workspace }}/vendor/overlay/SE95 ~/lineage/vendor/overlay/
+        run: cp -r ${{ github.workspace }}/vendor/overlay/SE95 ~/rom/vendor/overlay/
 
       - name: Build overlays
         run: |
-          cd ~/lineage
+          cd ~/rom
           source build/envsetup.sh
-          lunch lineage_gtaxlwifi-userdebug
+          # Try common lunch combos:
+          lunch lineage_gtaxlwifi-userdebug 2>/dev/null || \
+          lunch aosp_gtaxlwifi-userdebug 2>/dev/null || \
+          lunch gtaxlwifi-userdebug 2>/dev/null || \
+          (echo "Lunch combos:" && grep -r "add_lunch_combo" device/ vendor/ 2>/dev/null | head -5)
           mka SE95FrameworkOverlay SE95SystemUIOverlay SE95SettingsOverlay \
               SE95ContactsOverlay SE95DialerOverlay SE95DocumentsUIOverlay \
               SE95CalculatorOverlay -j$(nproc)
