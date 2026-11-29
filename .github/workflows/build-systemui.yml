@@ -33,13 +33,13 @@ jobs:
       - name: Sync only required projects
         run: |
           cd ~/rom
-          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c ^
-            platform/frameworks/base ^
-            platform/packages/apps/SystemUI ^
-            platform/build/soong ^
-            platform/prebuilts/clang/host/linux-x86 ^
-            platform/prebuilts/ninja/linux-x86 ^
-            platform/prebuilts/build-tools ^
+          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c \
+            platform/frameworks/base \
+            platform/packages/apps/SystemUI \
+            platform/build/soong \
+            platform/prebuilts/clang/host/linux-x86 \
+            platform/prebuilts/ninja/linux-x86 \
+            platform/prebuilts/build-tools \
             platform/prebuilts/rust/linux-x86
 
       - name: Copy overlay source
