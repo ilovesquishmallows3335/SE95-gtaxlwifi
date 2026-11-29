@@ -13,11 +13,24 @@ jobs:
       - name: Install repo
         run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Init source (alessandro-fontana gtaxlwifi-lineageos)
+      - name: Init source (manifest repo + device tree)
         run: |
           mkdir -p ~/rom && cd ~/rom
-          # Try direct repo init from his manifest
-          repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24 --depth=1
+          
+          # Manifest repo with correct branch
+          repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 --depth=1
+          
+          # Ensure device tree, kernel, vendor are included
+          mkdir -p .repo/local_manifests
+          cat > .repo/local_manifests/gtaxlwifi.xml << "EOF"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <project name="alessandro-fontana/android_device_samsung_gtaxlwifi" path="device/samsung/gtaxlwifi" remote="github" revision="lineage-24.0" />
+            <project name="alessandro-fontana/android_kernel_samsung_exynos7870" path="kernel/samsung/exynos7870" remote="github" revision="lineage-24.0" />
+            <project name="alessandro-fontana/android_vendor_samsung_gtaxlwifi" path="vendor/samsung/gtaxlwifi" remote="github" revision="lineage-24.0" />
+          </manifest>
+          EOF
+          
           repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c
 
       - name: Copy overlay source
@@ -27,11 +40,10 @@ jobs:
         run: |
           cd ~/rom
           source build/envsetup.sh
-          # Try common lunch combos:
           lunch lineage_gtaxlwifi-userdebug 2>/dev/null || \
           lunch aosp_gtaxlwifi-userdebug 2>/dev/null || \
           lunch gtaxlwifi-userdebug 2>/dev/null || \
-          (echo "Lunch combos:" && grep -r "add_lunch_combo" device/ vendor/ 2>/dev/null | head -5)
+          (echo "Available combos:" && grep -r "add_lunch_combo" device/ vendor/ 2>/dev/null | head -10)
           mka SE95FrameworkOverlay SE95SystemUIOverlay SE95SettingsOverlay \
               SE95ContactsOverlay SE95DialerOverlay SE95DocumentsUIOverlay \
               SE95CalculatorOverlay -j$(nproc)
