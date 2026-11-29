@@ -13,52 +13,59 @@ jobs:
       - name: Install repo
         run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Read maintainer repo structure
-        run: |
-          git clone --depth=1 --branch lineage-24.0 https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git /tmp/manifest-repo
-          echo "=== README.md ==="
-          cat /tmp/manifest-repo/README.md
-          echo ""
-          echo "=== local_manifests/gtaxlwifi.xml ==="
-          cat /tmp/manifest-repo/local_manifests/gtaxlwifi.xml
-          echo ""
-          echo "=== patches/ ==="
-          ls -la /tmp/manifest-repo/patches/
-          echo ""
-          echo "=== tools/ ==="
-          ls -la /tmp/manifest-repo/tools/
-
-      - name: Determine base manifest and init
+      - name: Init official LineageOS 24.0 + maintainer local manifests
         run: |
           mkdir -p ~/rom && cd ~/rom
           
-          # Read the local_manifests to understand dependencies
-          LOCAL_MANIFEST=$(cat /tmp/manifest-repo/local_manifests/gtaxlwifi.xml)
-          echo "Local manifest content:"
-          echo "$LOCAL_MANIFEST"
+          # Official LineageOS 24.0 manifest (Android 17 base)
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1
           
-          # Check if README mentions base manifest
-          README=$(cat /tmp/manifest-repo/README.md)
-          echo "README content (first 100 lines):"
-          echo "$README" | head -100
-          
-          # The maintainer likely uses official LineageOS manifest + their local_manifests
-          # For unofficial "LineageOS 24.0" (Android 17), they may track lineage-22 (Android 15) 
-          # or have their own manifest fork. Let us try lineage-22 first.
-          
-          repo init -u https://github.com/LineageOS/android.git -b lineage-22 --depth=1
-          
-          # Apply maintainer local_manifests
+          # Add maintainer local manifests
           mkdir -p .repo/local_manifests
-          cp /tmp/manifest-repo/local_manifests/gtaxlwifi.xml .repo/local_manifests/
-          
-          # Also add device tree, kernel, vendor from maintainer if not already in local_manifests
-          # We will append to the existing local_manifests file
-          cat >> .repo/local_manifests/gtaxlwifi.xml << "EOF"
-          
-            <project name="alessandro-fontana/android_device_samsung_gtaxlwifi" path="device/samsung/gtaxlwifi" remote="github" revision="lineage-24.0" />
-            <project name="alessandro-fontana/android_kernel_samsung_exynos7870" path="kernel/samsung/exynos7870" remote="github" revision="lineage-24.0" />
-            <project name="alessandro-fontana/android_vendor_samsung_gtaxlwifi" path="vendor/samsung/gtaxlwifi" remote="github" revision="lineage-24.0" />
+          cat > .repo/local_manifests/gtaxlwifi.xml << "EOF"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <!-- This device -->
+            <project path="device/samsung/gtaxlwifi" name="alessandro-fontana/android_device_samsung_gtaxlwifi"
+                     remote="github" revision="lineage-24.0" />
+            <project path="kernel/mainline/exynos7870-mainline" name="alessandro-fontana/linux-exynos7870"
+                     remote="github" revision="gtaxlwifi/7.3" clone-depth="1" />
+            <project path="external/gtaxl-loader" name="alessandro-fontana/android_external_gtaxl-loader"
+                     remote="github" revision="lineage-24.0" />
+            <!-- Mainline device dependencies (also in the device tree"s lineage.dependencies) -->
+            <project path="device/mainline/common" name="LineageOS/android_device_mainline_common"
+                     remote="github" revision="lineage-24.0" />
+            <project path="hardware/mainline/common" name="LineageOS/android_hardware_mainline_common"
+                     remote="github" revision="lineage-24.0" />
+            <project path="kernel/mainline/configs" name="LineageOS/android_kernel_mainline_configs"
+                     remote="github" revision="lineage-24.0" />
+            <project path="external/minigbm-upstream" name="LineageOS/android_external_minigbm-upstream"
+                     remote="github" revision="lineage-24.0" />
+            <project path="external/drm_hwcomposer-upstream" name="LineageOS/android_external_drm_hwcomposer-upstream"
+                     remote="github" revision="lineage-24.0" />
+            <project path="external/mesa" name="LineageOS/android_external_mesa"
+                     remote="github" revision="lineage-24.0" />
+            <project path="external/linux-firmware-mainline" name="LineageOS/android_external_linux-firmware-mainline"
+                     remote="github" revision="lineage-24.0" />
+            <!-- The thermal HAL option of device/mainline/common -->
+            <project path="hardware/linaro/libpm" name="LineageOS/android_hardware_linaro_libpm"
+                     remote="github" revision="lineage-24.0" />
+            <project path="vendor/mainline" name="LineageOS/android_vendor_mainline"
+                     remote="github" revision="lineage-24.0" />
+            <project path="external/alsa-lib" name="LineageOS/android_external_alsa-lib"
+                     remote="github" revision="lineage-24.0" />
+            <project path="external/alsa-ucm-conf" name="LineageOS/android_external_alsa-ucm-conf"
+                     remote="github" revision="lineage-24.0" />
+            <project path="external/tinyhal" name="LineageOS/android_external_tinyhal"
+                     remote="github" revision="lineage-24.0" />
+            <project path="external/libdisplay-info-upstream" name="LineageOS/android_external_libdisplay-info-upstream"
+                     remote="github" revision="lineage-24.0" />
+            <project path="prebuilts/mesa-build-dep" name="LineageOS/android_prebuilts_mesa-build-dep"
+                     remote="github" revision="lineage-24.0" />
+            <!-- TI"s libcamera for Android, with the software ISP the AOSP one lacks -->
+            <remove-project name="platform/external/libcamera" />
+            <project path="external/libcamera" name="alessandro-fontana/android_external_libcamera"
+                     remote="github" revision="lineage-24.0" />
           </manifest>
           EOF
           
