@@ -284,12 +284,6 @@ jobs:
           printf '#!/system/bin/sh\n# SE95 Overlays - Magisk Module\n# Overlays are auto-loaded from /product/overlay\n' > "$MODULE_DIR/post-fs-data.sh"
           chmod +x "$MODULE_DIR/post-fs-data.sh"
 
-          mkdir -p "$MODULE_DIR/META-INF/com/google/android"
-          printf '#!/sbin/sh\nui_print "Installing SE95 Overlays..."\nui_print "Target: Samsung Galaxy Tab A 10.1 (gtaxlwifi)"\nui_print "ROM: LineageOS 24"\nui_print ""\nui_print "Overlays will be placed in /product/overlay"\nui_print "Reboot to apply changes."\n' > "$MODULE_DIR/META-INF/com/google/android/update-binary"
-          chmod +x "$MODULE_DIR/META-INF/com/google/android/update-binary"
-
-          printf 'ui_print("Installing SE95 Overlays...");\npackage_extract_dir("system", "/");\nset_perm_recursive(0, 0, 0755, 0644, "/product/overlay");\nui_print("Done!");\n' > "$MODULE_DIR/META-INF/com/google/android/updater-script"
-
           cd "$MODULE_DIR"
           zip -r ../se95-overlays-magisk.zip .
           cd ..
@@ -297,6 +291,8 @@ jobs:
           echo "Magisk module: $(ls -lh se95-overlays-magisk.zip)"
           echo "Overlays included:"
           ls -la magisk-module-se95/system/product/overlay/
+          echo ""
+          echo "INSTALL: Use Magisk app (Modules -> Install from local storage), NOT recovery"
 
       - name: Upload Magisk module artifact
         uses: actions/upload-artifact@v4
