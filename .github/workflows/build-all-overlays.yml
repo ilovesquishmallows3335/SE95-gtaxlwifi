@@ -247,8 +247,18 @@ jobs:
               Calculator) TARGET_PKG="com.android.calculator2" ;;
             esac
 
-            LOWER_NAME=$(echo "$NAME" | tr '[:upper:]' '[:lower:]')
-            printf '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    package="com.se95.%s.overlay">\n    <overlay android:targetPackage="%s" android:priority="100" />\n</manifest>\n' "$LOWER_NAME" "$TARGET_PKG" > overlay-build/$NAME/AndroidManifest.xml
+            # Map overlay name to target package name for proper overlay package naming
+            OVERLAY_PKG=""
+            case $NAME in
+              Framework) OVERLAY_PKG="android" ;;
+              SystemUI) OVERLAY_PKG="systemui" ;;
+              Settings) OVERLAY_PKG="settings" ;;
+              Contacts) OVERLAY_PKG="contacts" ;;
+              Dialer) OVERLAY_PKG="dialer" ;;
+              DocumentsUI) OVERLAY_PKG="documentsui" ;;
+              Calculator) OVERLAY_PKG="calculator2" ;;
+            esac
+            printf '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    package="com.android.%s.overlay">\n    <overlay android:targetPackage="%s" android:priority="100" />\n</manifest>\n' "$OVERLAY_PKG" "$TARGET_PKG" > overlay-build/$NAME/AndroidManifest.xml
 
             BASE_APK_PATH="../${BASE_APK}.apk"
             if [ ! -f "$BASE_APK_PATH" ]; then
