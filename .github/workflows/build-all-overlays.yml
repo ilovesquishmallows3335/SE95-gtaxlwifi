@@ -99,19 +99,34 @@ jobs:
           7z x "$SYSTEM_IMG" -oextracted 2>/dev/null || true
 
           declare -A APK_PATHS
+          # Search more broadly for each APK
           APK_PATHS[SystemUI]=$(find extracted -name "SystemUI*.apk" | head -1)
           APK_PATHS[Settings]=$(find extracted -name "Settings*.apk" | head -1)
           APK_PATHS[Contacts]=$(find extracted -name "Contacts*.apk" | head -1)
           APK_PATHS[Dialer]=$(find extracted -name "Dialer*.apk" | head -1)
           APK_PATHS[DocumentsUI]=$(find extracted -name "DocumentsUI*.apk" | head -1)
           APK_PATHS[Calculator]=$(find extracted -name "Calculator*.apk" | head -1)
-          APK_PATHS[framework-res]=$(find extracted -name "framework-res.apk" | head -1)
+          # framework-res can be at system/framework/, system/system/framework/, etc.
+          APK_PATHS[framework-res]=$(find extracted -name "framework-res.apk" -o -name "framework*.apk" | grep -E "framework-res|\.apk$" | head -1)
 
           for name in SystemUI Settings Contacts Dialer DocumentsUI Calculator; do
             if [ -z "${APK_PATHS[$name]}" ]; then
               APK_PATHS[$name]=$(find extracted -path "*/overlay/*" -name "${name}*.apk" | head -1)
             fi
           done
+
+          # Additional search for framework-res in common locations
+          if [ -z "${APK_PATHS[framework-res]}" ]; then
+            for path in \
+              extracted/system/framework/framework-res.apk \
+              extracted/system/system/framework/framework-res.apk \
+              extracted/framework/framework-res.apk; do
+              if [ -f "$path" ]; then
+                APK_PATHS[framework-res]="$path"
+                break
+              fi
+            done
+          fi
 
           MISSING=()
           for name in SystemUI Settings Contacts Dialer DocumentsUI Calculator framework-res; do
