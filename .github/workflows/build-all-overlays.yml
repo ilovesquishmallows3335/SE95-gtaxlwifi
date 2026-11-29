@@ -196,13 +196,8 @@ jobs:
               Calculator) TARGET_PKG="com.android.calculator2" ;;
             esac
 
-            cat > overlay-build/$NAME/AndroidManifest.xml << 'MANIFEST_EOF'
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.se95.${NAME,,}.overlay">
-    <overlay android:targetPackage="$TARGET_PKG" android:priority="100" />
-</manifest>
-MANIFEST_EOF
+            LOWER_NAME=$(echo "$NAME" | tr '[:upper:]' '[:lower:]')
+            printf '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    package="com.se95.%s.overlay">\n    <overlay android:targetPackage="%s" android:priority="100" />\n</manifest>\n' "$LOWER_NAME" "$TARGET_PKG" > overlay-build/$NAME/AndroidManifest.xml
 
             BASE_APK_PATH="../${BASE_APK}.apk"
             if [ ! -f "$BASE_APK_PATH" ]; then
