@@ -7,6 +7,11 @@ on:
         description: 'URL to LineageOS 24 ROM zip (flashable zip). Leave empty for auto-download latest.'
         required: false
         type: string
+      use_prebuilt_apks:
+        description: 'Use prebuilt APKs from repo (prebuilt-apks/) instead of extracting from ROM'
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   build:
@@ -85,8 +90,20 @@ jobs:
           find . -type f \( -name "*.img" -o -name "*.dat*" -o -name "*.transfer*" -o -name "payload.bin" \) | head -20
           exit 1
 
-      - name: Extract all target APKs from system.img
+      - name: Get base APKs (prebuilt or extract from ROM)
         run: |
+          cd ~/rom
+
+          if [ "${{ github.event.inputs.use_prebuilt_apks }}" = "true" ] && [ -d "${{ github.workspace }}/prebuilt-apks" ]; then
+            echo "Using prebuilt APKs from repo..."
+            for apk in "${{ github.workspace }}/prebuilt-apks/"*.apk; do
+              [ -f "$apk" ] && cp "$apk" .
+            done
+            ls -la *.apk
+            exit 0
+          fi
+
+          echo "Prebuilt APKs not available or disabled, extracting from ROM..."
           cd ~/rom/system_files
 
           SYSTEM_IMG="${{ steps.get_sysimg.outputs.sysimg_path }}"
