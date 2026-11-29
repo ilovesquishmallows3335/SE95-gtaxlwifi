@@ -2,6 +2,11 @@ name: Build SE95 SystemUI Overlay (Patch Prebuilt)
 
 on:
   workflow_dispatch:
+    inputs:
+      lineageos_zip:
+        description: 'Path to LineageOS 24 zip (local file or URL)'
+        required: false
+        type: string
 
 jobs:
   build:
@@ -17,85 +22,126 @@ jobs:
             unzip \
             curl \
             python3 \
-            openjdk-17-jdk-headless
+            openjdk-17-jdk-headless \
+            p7zip-full
 
-      - name: Download LineageOS 24 recovery/image
+      - name: Get LineageOS image
+        id: get_rom
         run: |
           mkdir -p ~/rom
           cd ~/rom
-          # Try to download latest LineageOS 24 build for gtaxlwifi
-          # LineageOS downloads: https://download.lineageos.org/gtaxlwifi
-          LATEST_URL=$(curl -s https://download.lineageos.org/gtaxlwifi | grep -o 'https://mirrorbits.lineageos.org/full/gtaxlwifi/[^"]*\.zip' | head -1)
-          if [ -z "$LATEST_URL" ]; then
-            echo "Could not find download URL, using fallback"
-            LATEST_URL="https://mirrorbits.lineageos.org/full/gtaxlwifi/lineage-24.0-$(date +%Y%m%d)-nightly-gtaxlwifi-signed.zip"
+
+          if [ -n "${{ github.event.inputs.lineageos_zip }}" ]; then
+            # Use provided path/URL
+            INPUT="${{ github.event.inputs.lineageos_zip }}"
+            if [[ "$INPUT" == http* ]]; then
+              echo "Downloading from URL..."
+              curl -L -o lineage.zip "$INPUT"
+            elif [ -f "$INPUT" ]; then
+              echo "Using local file..."
+              cp "$INPUT" lineage.zip
+            else
+              echo "File not found: $INPUT"
+              exit 1
+            fi
+          else
+            # Auto-download latest
+            echo "Auto-downloading latest LineageOS 24 for gtaxlwifi..."
+            LATEST_URL=$(curl -s https://download.lineageos.org/gtaxlwifi | grep -o 'https://mirrorbits.lineageos.org/full/gtaxlwifi/[^"]*\.zip' | head -1)
+            if [ -z "$LATEST_URL" ]; then
+              echo "Could not find download URL"
+              exit 1
+            fi
+            curl -L -o lineage.zip "$LATEST_URL"
           fi
-          echo "Downloading: $LATEST_URL"
-          curl -L -o lineage.zip "$LATEST_URL" || {
-            echo "Download failed, trying older build..."
-            curl -L -o lineage.zip "https://mirrorbits.lineageos.org/full/gtaxlwifi/lineage-24.0-20241201-nightly-gtaxlwifi-signed.zip"
-          }
+          echo "rom_path=~/rom/lineage.zip" >> $GITHUB_OUTPUT
 
       - name: Extract SystemUI from ROM
         run: |
           cd ~/rom
           unzip -o lineage.zip
-          # Find the system image
+
+          # Find system image
           SYSTEM_IMG=$(find . -name "system*.img" -o -name "super*.img" | head -1)
           if [ -z "$SYSTEM_IMG" ]; then
-            echo "No system image found, listing contents:"
+            echo "No system image found"
             find . -type f -name "*.img" | head -20
             exit 1
           fi
-          echo "Found system image: $SYSTEM_IMG"
+          echo "Found: $SYSTEM_IMG"
 
-          # Extract SystemUI.apk using simg2img and mount or extract directly
-          # For simplicity, use 7zip if available or extract from payload
-          if command -v 7z &> /dev/null; then
-            7z x "$SYSTEM_IMG" -oextracted system/product/overlay/ 2>/dev/null || true
-            7z x "$SYSTEM_IMG" -oextracted system/system/product/overlay/ 2>/dev/null || true
-          fi
+          # Extract using 7zip
+          7z x "$SYSTEM_IMG" -oextracted 2>/dev/null || true
 
           # Find SystemUI.apk
           SYSUI_APK=$(find extracted -name "SystemUI*.apk" | head -1)
           if [ -z "$SYSUI_APK" ]; then
-            echo "SystemUI.apk not found in image, trying payload.bin extraction..."
+            # Try payload.bin
             PAYLOAD=$(find . -name "payload.bin" | head -1)
             if [ -n "$PAYLOAD" ]; then
               python3 -c "
-import sys
-sys.path.insert(0, '/usr/lib/python3/dist-packages')
-from update_payload_extractor import extract
-extract('$PAYLOAD', 'extracted')
+import sys, subprocess
+result = subprocess.run(['python3', '-m', 'update_payload_extractor', '$PAYLOAD', 'extracted'], capture_output=True, text=True)
+print(result.stdout)
+print(result.stderr, file=sys.stderr)
 "
               SYSUI_APK=$(find extracted -name "SystemUI*.apk" | head -1)
             fi
           fi
 
           if [ -z "$SYSUI_APK" ]; then
-            echo "ERROR: Could not find SystemUI.apk"
+            echo "ERROR: SystemUI.apk not found"
             find extracted -type f -name "*.apk" | head -20
             exit 1
           fi
           echo "Found SystemUI: $SYSUI_APK"
           cp "$SYSUI_APK" systemui-base.apk
 
-      - name: Apply SE95 overlay using aapt2
+      - name: Build SE95 overlay APK
         run: |
           cd ~/rom
-          # Create overlay APK from our resources
-          mkdir -p overlay-resources
-          cp -r ${{ github.workspace }}/vendor/overlay/SE95/SystemUI/* overlay-resources/
 
-          # Build overlay APK
-          aapt2 compile --dir overlay-resources/res -o overlay-compiled.flata
-          aapt2 link -o se95-overlay.apk \
-            --manifest overlay-resources/AndroidManifest.xml \
-            -I $(find /usr -name "android.jar" 2>/dev/null | head -1) \
-            overlay-compiled.flata
+          # Find aapt2
+          AAPT2=$(find /usr -name aapt2 2>/dev/null | head -1)
+          if [ -z "$AAPT2" ]; then
+            # Install from Android SDK
+            mkdir -p ~/android-sdk/cmdline-tools/latest
+            cd ~/android-sdk/cmdline-tools/latest
+            curl -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q cmdline-tools.zip
+            export PATH=$PATH:~/android-sdk/cmdline-tools/latest/bin
+            yes | sdkmanager --licenses >/dev/null
+            sdkmanager "build-tools;34.0.0" >/dev/null
+            AAPT2=~/android-sdk/build-tools/34.0.0/aapt2
+          fi
 
-          # Verify overlay
-          aapt2 dump resources se95-overlay.apk | head -30
+          # Find android.jar
+          ANDROID_JAR=$(find /usr -name "android.jar" 2>/dev/null | head -1)
+          if [ -z "$ANDROID_JAR" ]; then
+            ANDROID_JAR=~/android-sdk/platforms/android-34/android.jar
+            [ -f "$ANDROID_JAR" ] || sdkmanager "platforms;android-34" >/dev/null
+          fi
+
+          # Compile overlay resources
+          mkdir -p overlay-build/res
+          cp -r ${{ github.workspace }}/vendor/overlay/SE95/SystemUI/res/* overlay-build/res/
+
+          # Create minimal AndroidManifest.xml for overlay
+          cat > overlay-build/AndroidManifest.xml << 'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.se95.systemui.overlay">
+    <overlay android:targetPackage="com.android.systemui" android:priority="100" />
+</manifest>
+EOF
+
+          $AAPT2 compile --dir overlay-build/res -o overlay.flata
+          $AAPT2 link -o se95-overlay.apk \
+            --manifest overlay-build/AndroidManifest.xml \
+            -I "$ANDROID_JAR" \
+            overlay.flata
+
+          echo "Built overlay: $(ls -lh se95-overlay.apk)"
 
       - name: Upload overlay artifact
         uses: actions/upload-artifact@v4
