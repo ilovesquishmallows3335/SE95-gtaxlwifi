@@ -1,0 +1,54 @@
+﻿name: Compile SE95 Overlays Once
+
+on:
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Init minimal source
+        run: |
+          mkdir -p ~/lineage && cd ~/lineage
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24 --depth=1 \
+            -g all,-notdefault,-device,-kernel,-vendor,-hardware
+          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c \
+            platform/frameworks/base \
+            platform/packages/apps/SystemUI \
+            platform/packages/apps/Settings \
+            platform/packages/apps/Contacts \
+            platform/packages/apps/Dialer \
+            platform/packages/apps/DocumentsUI \
+            platform/packages/apps/Calculator \
+            platform/build/soong \
+            platform/prebuilts/clang/host/linux-x86 \
+            platform/prebuilts/ninja/linux-x86
+
+      - name: Copy overlay source
+        run: cp -r ${{ github.workspace }}/vendor/overlay/SE95 ~/lineage/vendor/overlay/
+
+      - name: Build overlays
+        run: |
+          cd ~/lineage
+          source build/envsetup.sh
+          lunch lineage_gtaxlwifi-userdebug
+          mka SE95FrameworkOverlay SE95SystemUIOverlay SE95SettingsOverlay \
+              SE95ContactsOverlay SE95DialerOverlay SE95DocumentsUIOverlay \
+              SE95CalculatorOverlay -j$(nproc)
+
+      - name: Package compiled overlays
+        run: |
+          OUT="out/target/product/gtaxlwifi/product/overlay"
+          DEST="${{ github.workspace }}/magisk-output/system/product/overlay"
+          mkdir -p "$DEST"
+          cp -r "$OUT/SE95"* "$DEST/"
+
+      - name: Upload compiled overlays
+        uses: actions/upload-artifact@v4
+        with:
+          name: se95-compiled-overlays
+          path: magisk-output/
+          retention-days: 90
