@@ -13,46 +13,41 @@ jobs:
       - name: Install repo
         run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Explore manifest repo files
+      - name: Explore manifest repo
         run: |
-          echo "=== Files in gtaxlwifi-lineageos (lineage-24.0) ==="
-          git ls-tree -r --name-only https://github.com/alessandro-fontana/gtaxlwifi-lineageos lineage-24.0
+          # Clone to see what files exist
+          git clone --depth=1 --branch lineage-24.0 https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git /tmp/manifest-repo
+          echo "=== Files in manifest repo ==="
+          find /tmp/manifest-repo -type f -name "*.xml" | head -20
+          ls -la /tmp/manifest-repo/
 
-      - name: Try init with common manifest names
+      - name: Init source with discovered manifest
         run: |
           mkdir -p ~/rom && cd ~/rom
           
-          # Try each manifest file
-          for m in "manifest.xml" "default.xml" "lineage.xml" "gtaxlwifi.xml" "roomservice.xml" "manifest/default.xml" ".repo/manifest.xml"; do
-            echo "Trying: $m"
-            rm -rf .repo
-            repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 -m "$m" --depth=1 2>&1 | head -5
-            if [ $? -eq 0 ]; then
-              echo "SUCCESS with manifest: $m"
-              MANIFEST_FILE="$m"
-              break
-            fi
-          done
-          
-          # If none worked, try without -m (uses default.xml)
-          if [ -z "$MANIFEST_FILE" ]; then
-            echo "Trying without -m flag..."
-            rm -rf .repo
-            repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 --depth=1 2>&1 | head -5
-            if [ $? -eq 0 ]; then
-              echo "SUCCESS with default"
-              MANIFEST_FILE="default"
-            fi
+          # Try to find manifest file from exploration
+          MANIFEST_FILE=""
+          if [ -f /tmp/manifest-repo/manifest.xml ]; then
+            MANIFEST_FILE="manifest.xml"
+          elif [ -f /tmp/manifest-repo/default.xml ]; then
+            MANIFEST_FILE="default.xml"
+          elif [ -f /tmp/manifest-repo/lineage.xml ]; then
+            MANIFEST_FILE="lineage.xml"
+          elif [ -f /tmp/manifest-repo/gtaxlwifi.xml ]; then
+            MANIFEST_FILE="gtaxlwifi.xml"
+          elif [ -f /tmp/manifest-repo/roomservice.xml ]; then
+            MANIFEST_FILE="roomservice.xml"
           fi
           
-          if [ -z "$MANIFEST_FILE" ]; then
-            echo "ALL MANIFEST ATTEMPTS FAILED"
-            exit 1
+          if [ -n "$MANIFEST_FILE" ]; then
+            echo "Using manifest: $MANIFEST_FILE"
+            repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 -m "$MANIFEST_FILE" --depth=1
+          else
+            echo "No manifest file found, trying default"
+            repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 --depth=1
           fi
-
-      - name: Add device tree, kernel, vendor
-        run: |
-          cd ~/rom
+          
+          # Add device tree, kernel, vendor
           mkdir -p .repo/local_manifests
           cat > .repo/local_manifests/gtaxlwifi.xml << "EOF"
           <?xml version="1.0" encoding="UTF-8"?>
