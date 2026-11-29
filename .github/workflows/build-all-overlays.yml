@@ -1,0 +1,299 @@
+name: Build All SE95 Overlays (from Prebuilt ROM)
+
+on:
+  workflow_dispatch:
+    inputs:
+      rom_zip:
+        description: 'URL to LineageOS 24 ROM zip (flashable zip). Leave empty for auto-download latest.'
+        required: false
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y \
+            unzip curl python3 python3-lz4 openjdk-17-jdk-headless \
+            p7zip-full brotli \
+            android-sdk-platform-tools-common
+
+      - name: Download sdat2img
+        run: |
+          mkdir -p ~/rom
+          curl -o ~/rom/sdat2img.py https://raw.githubusercontent.com/xpirt/sdat2img/master/sdat2img.py
+          chmod +x ~/rom/sdat2img.py
+
+      - name: Get system image from ROM
+        id: get_sysimg
+        run: |
+          mkdir -p ~/rom/system_files
+          cd ~/rom/system_files
+
+          if [ -n "${{ github.event.inputs.rom_zip }}" ]; then
+            echo "Downloading ROM zip from provided URL..."
+            curl -L -o rom.zip "${{ github.event.inputs.rom_zip }}"
+          else
+            echo "Auto-downloading latest LineageOS 24 for gtaxlwifi..."
+            LATEST_URL=$(curl -s https://download.lineageos.org/gtaxlwifi | grep -o 'https://mirrorbits.lineageos.org/full/gtaxlwifi/[^"]*\.zip' | head -1)
+            if [ -z "$LATEST_URL" ]; then
+              echo "ERROR: Could not find latest LineageOS download URL"
+              exit 1
+            fi
+            echo "Found: $LATEST_URL"
+            curl -L -o rom.zip "$LATEST_URL"
+          fi
+
+          echo "Extracting ROM zip..."
+          unzip -o rom.zip
+
+          SYSTEM_IMG=$(find . -name "system.img" -o -name "super.img" | head -1)
+          if [ -n "$SYSTEM_IMG" ]; then
+            echo "Found raw image: $SYSTEM_IMG"
+            cp "$SYSTEM_IMG" system.img
+            echo "sysimg_path=system.img" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          if [ -f system.new.dat.br ] && [ -f system.transfer.list ]; then
+            echo "Found sparse image files, converting..."
+            brotli -d system.new.dat.br
+            python3 ../sdat2img.py system.transfer.list system.new.dat system.img
+            echo "Created system.img: $(ls -lh system.img)"
+            echo "sysimg_path=system.img" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          PAYLOAD=$(find . -name "payload.bin" | head -1)
+          if [ -n "$PAYLOAD" ]; then
+            echo "Found payload.bin, extracting..."
+            python3 -m pip install --quiet update-payload-extractor
+            python3 -m update_payload_extractor "$PAYLOAD" extracted 2>/dev/null || true
+            SYSTEM_IMG=$(find extracted -name "system.img" | head -1)
+            if [ -n "$SYSTEM_IMG" ]; then
+              cp "$SYSTEM_IMG" system.img
+              echo "sysimg_path=system.img" >> $GITHUB_OUTPUT
+              exit 0
+            fi
+          fi
+
+          echo "ERROR: No system image found"
+          find . -type f \( -name "*.img" -o -name "*.dat*" -o -name "*.transfer*" -o -name "payload.bin" \) | head -20
+          exit 1
+
+      - name: Extract all target APKs from system.img
+        run: |
+          cd ~/rom/system_files
+
+          SYSTEM_IMG="${{ steps.get_sysimg.outputs.sysimg_path }}"
+          if [ -z "$SYSTEM_IMG" ] || [ ! -f "$SYSTEM_IMG" ]; then
+            echo "ERROR: system.img not found"
+            exit 1
+          fi
+
+          echo "Extracting system.img with 7zip..."
+          7z x "$SYSTEM_IMG" -oextracted 2>/dev/null || true
+
+          declare -A APK_PATHS
+          APK_PATHS[SystemUI]=$(find extracted -name "SystemUI*.apk" | head -1)
+          APK_PATHS[Settings]=$(find extracted -name "Settings*.apk" | head -1)
+          APK_PATHS[Contacts]=$(find extracted -name "Contacts*.apk" | head -1)
+          APK_PATHS[Dialer]=$(find extracted -name "Dialer*.apk" | head -1)
+          APK_PATHS[DocumentsUI]=$(find extracted -name "DocumentsUI*.apk" | head -1)
+          APK_PATHS[Calculator]=$(find extracted -name "Calculator*.apk" | head -1)
+          APK_PATHS[framework-res]=$(find extracted -name "framework-res.apk" | head -1)
+
+          for name in SystemUI Settings Contacts Dialer DocumentsUI Calculator; do
+            if [ -z "${APK_PATHS[$name]}" ]; then
+              APK_PATHS[$name]=$(find extracted -path "*/overlay/*" -name "${name}*.apk" | head -1)
+            fi
+          done
+
+          MISSING=()
+          for name in SystemUI Settings Contacts Dialer DocumentsUI Calculator framework-res; do
+            if [ -z "${APK_PATHS[$name]}" ]; then
+              MISSING+=("$name")
+            else
+              echo "Found $name: ${APK_PATHS[$name]}"
+              cp "${APK_PATHS[$name]}" "../${name}.apk"
+            fi
+          done
+
+          if [ ${#MISSING[@]} -gt 0 ]; then
+            echo "WARNING: Missing APKs: ${MISSING[*]}"
+            find extracted -name "*.apk" | head -30
+          fi
+
+          echo "Extraction complete"
+
+      - name: Install aapt2 and android.jar
+        id: setup_aapt2
+        run: |
+          AAPT2=$(find /usr -name aapt2 2>/dev/null | head -1)
+          if [ -z "$AAPT2" ]; then
+            echo "Installing Android SDK build-tools..."
+            mkdir -p ~/android-sdk/cmdline-tools/latest
+            cd ~/android-sdk/cmdline-tools/latest
+            curl -s -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q cmdline-tools.zip
+            export PATH=$PATH:~/android-sdk/cmdline-tools/latest/bin
+            yes | sdkmanager --licenses >/dev/null 2>&1
+            sdkmanager "build-tools;34.0.0" >/dev/null 2>&1
+            AAPT2=~/android-sdk/build-tools/34.0.0/aapt2
+          fi
+          echo "aapt2_path=$AAPT2" >> $GITHUB_OUTPUT
+
+          ANDROID_JAR=$(find /usr -name "android.jar" 2>/dev/null | head -1)
+          if [ -z "$ANDROID_JAR" ]; then
+            ANDROID_JAR=~/android-sdk/platforms/android-34/android.jar
+            [ -f "$ANDROID_JAR" ] || sdkmanager "platforms;android-34" >/dev/null 2>&1
+          fi
+          echo "android_jar_path=$ANDROID_JAR" >> $GITHUB_OUTPUT
+
+      - name: Build all overlays
+        env:
+          AAPT2: ${{ steps.setup_aapt2.outputs.aapt2_path }}
+          ANDROID_JAR: ${{ steps.setup_aapt2.outputs.android_jar_path }}
+        run: |
+          cd ~/rom
+
+          OVERLAYS=(
+            "Framework:framework-res:frameworks/base/core/res"
+            "SystemUI:SystemUI:packages/apps/SystemUI/res"
+            "Settings:Settings:packages/apps/Settings/res"
+            "Contacts:Contacts:packages/apps/Contacts/res"
+            "Dialer:Dialer:packages/apps/Dialer/res"
+            "DocumentsUI:DocumentsUI:packages/apps/DocumentsUI/res"
+            "Calculator:Calculator:packages/apps/Calculator/res"
+          )
+
+          for entry in "${OVERLAYS[@]}"; do
+            IFS=':' read -r NAME BASE_APK RES_PATH <<< "$entry"
+            OVERLAY_DIR="${{ github.workspace }}/vendor/overlay/SE95/$NAME"
+
+            if [ ! -d "$OVERLAY_DIR/res" ]; then
+              echo "Skipping $NAME: no overlay resources at $OVERLAY_DIR"
+              continue
+            fi
+
+            echo "=== Building $NAME overlay ==="
+
+            mkdir -p overlay-build/$NAME/res
+            cp -r "$OVERLAY_DIR/res"/* overlay-build/$NAME/res/
+
+            TARGET_PKG=""
+            case $NAME in
+              Framework) TARGET_PKG="android" ;;
+              SystemUI) TARGET_PKG="com.android.systemui" ;;
+              Settings) TARGET_PKG="com.android.settings" ;;
+              Contacts) TARGET_PKG="com.android.contacts" ;;
+              Dialer) TARGET_PKG="com.android.dialer" ;;
+              DocumentsUI) TARGET_PKG="com.android.documentsui" ;;
+              Calculator) TARGET_PKG="com.android.calculator2" ;;
+            esac
+
+            cat > overlay-build/$NAME/AndroidManifest.xml << EOF
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.se95.${NAME,,}.overlay">
+    <overlay android:targetPackage="$TARGET_PKG" android:priority="100" />
+</manifest>
+EOF
+
+            BASE_APK_PATH="../${BASE_APK}.apk"
+            if [ ! -f "$BASE_APK_PATH" ]; then
+              echo "WARNING: Base APK $BASE_APK_PATH not found, using android.jar only"
+              BASE_FLAG=""
+            else
+              BASE_FLAG="-I $BASE_APK_PATH"
+            fi
+
+            $AAPT2 compile --dir overlay-build/$NAME/res -o overlay-build/$NAME.flata
+            $AAPT2 link -o ${NAME,,}-overlay.apk \
+              --manifest overlay-build/$NAME/AndroidManifest.xml \
+              -I "$ANDROID_JAR" \
+              $BASE_FLAG \
+              overlay-build/$NAME.flata
+
+            echo "Built $NAME overlay: $(ls -lh ${NAME,,}-overlay.apk)"
+          done
+
+      - name: Package into Magisk module
+        run: |
+          cd ~/rom
+
+          MODULE_DIR="magisk-module-se95"
+          mkdir -p "$MODULE_DIR/system/product/overlay"
+
+          for apk in *-overlay.apk; do
+            [ -f "$apk" ] && cp "$apk" "$MODULE_DIR/system/product/overlay/"
+          done
+
+          cat > "$MODULE_DIR/module.prop" << EOF
+id=se95-overlays
+name=SE95 Overlays
+version=1.0
+versionCode=1
+author=Bentley Wagonjack
+description=SE95 themed overlays for LineageOS 24 (gtaxlwifi)
+minMagisk=25000
+EOF
+
+          cat > "$MODULE_DIR/post-fs-data.sh" << 'EOF'
+#!/system/bin/sh
+# SE95 Overlays - Magisk Module
+# Overlays are auto-loaded from /product/overlay
+EOF
+          chmod +x "$MODULE_DIR/post-fs-data.sh"
+
+          mkdir -p "$MODULE_DIR/META-INF/com/google/android"
+          cat > "$MODULE_DIR/META-INF/com/google/android/update-binary" << 'EOF'
+#!/sbin/sh
+ui_print "Installing SE95 Overlays..."
+ui_print "Target: Samsung Galaxy Tab A 10.1 (gtaxlwifi)"
+ui_print "ROM: LineageOS 24"
+ui_print ""
+ui_print "Overlays will be placed in /product/overlay"
+ui_print "Reboot to apply changes."
+EOF
+          chmod +x "$MODULE_DIR/META-INF/com/google/android/update-binary"
+
+          cat > "$MODULE_DIR/META-INF/com/google/android/updater-script" << 'EOF'
+ui_print("Installing SE95 Overlays...");
+package_extract_dir("system", "/");
+set_perm_recursive(0, 0, 0755, 0644, "/product/overlay");
+ui_print("Done!");
+EOF
+
+          cd "$MODULE_DIR"
+          zip -r ../se95-overlays-magisk.zip .
+          cd ..
+
+          echo "Magisk module: $(ls -lh se95-overlays-magisk.zip)"
+          echo "Overlays included:"
+          ls -la magisk-module-se95/system/product/overlay/
+
+      - name: Upload Magisk module artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SE95-Overlays-Magisk-Module
+          path: ~/rom/se95-overlays-magisk.zip
+          retention-days: 90
+
+      - name: Upload individual overlay APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: SE95-Individual-Overlays
+          path: ~/rom/*-overlay.apk
+          retention-days: 30
+
+      - name: Upload base APKs for reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: SE95-Base-APKs
+          path: ~/rom/*.apk
+          retention-days: 30
