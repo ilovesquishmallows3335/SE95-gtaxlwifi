@@ -13,12 +13,19 @@ jobs:
       - name: Install repo
         run: sudo apt-get update && sudo apt-get install -y repo
 
-      - name: Init source (manifest repo + device tree)
+      - name: Init source (try multiple manifest files)
         run: |
           mkdir -p ~/rom && cd ~/rom
           
-          # Manifest repo with correct branch
-          repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 --depth=1
+          # Try different manifest files
+          for manifest in "default.xml" "manifest.xml" "lineage.xml" "gtaxlwifi.xml" "roomservice.xml"; do
+            echo "Trying manifest: $manifest"
+            repo init -u https://github.com/alessandro-fontana/gtaxlwifi-lineageos.git -b lineage-24.0 -m "$manifest" --depth=1 2>&1 | head -20
+            if [ $? -eq 0 ]; then
+              echo "Success with $manifest"
+              break
+            fi
+          done
           
           # Ensure device tree, kernel, vendor are included
           mkdir -p .repo/local_manifests
