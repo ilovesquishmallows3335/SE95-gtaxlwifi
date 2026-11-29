@@ -1,0 +1,31 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="TextAppearance.Sec" parent="TextAppearance.Material">
+        <item name="fontFamily">@font/samsung_one_regular</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+    <style name="TextAppearance.Sec.Headline" parent="TextAppearance.Sec">
+        <item name="android:textSize">24sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextAppearance.Sec.Title" parent="TextAppearance.Sec">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextAppearance.Sec.Body" parent="TextAppearance.Sec">
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="TextAppearance.Sec.Caption" parent="TextAppearance.Sec">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+    <style name="Widget.Sec.Button" parent="Widget.Material.Button">
+        <item name="android:background">@drawable/sec_btn_default</item>
+        <item name="android:textAppearance">@style/TextAppearance.Sec.Body</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+    <style name="Widget.Sec.EditText" parent="Widget.Material.EditText">
+        <item name="android:background">@drawable/sec_edit_text</item>
+        <item name="android:textAppearance">@style/TextAppearance.Sec.Body</item>
+    </style>
+</resources>

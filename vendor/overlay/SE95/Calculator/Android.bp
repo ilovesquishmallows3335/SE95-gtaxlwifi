@@ -1,0 +1,8 @@
+﻿runtime_resource_overlay {
+    name: "SE95CalculatorOverlay",
+    package_name: "com.android.calculator2",
+    sdk_version: "current",
+    cert: "platform",
+    resources: ["res"],
+    overrides: ["Calculator"],
+}

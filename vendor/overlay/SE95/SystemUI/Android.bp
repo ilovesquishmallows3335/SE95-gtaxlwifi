@@ -1,0 +1,8 @@
+﻿runtime_resource_overlay {
+    name: "SE95SystemUIOverlay",
+    package_name: "com.android.systemui",
+    sdk_version: "current",
+    cert: "platform",
+    resources: ["res"],
+    overrides: ["SystemUI"],
+}

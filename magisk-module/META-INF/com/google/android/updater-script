@@ -1,0 +1,10 @@
+﻿# SE 9.5 Magisk Module Installer
+ui_print("**************************************************");
+ui_print("  Samsung Experience 9.5 Magisk Module");
+ui_print("  LineageOS 24 / Android 14 - gtaxlwifi");
+ui_print("**************************************************");
+ifelse(getprop("ro.product.device") == "gtaxlwifi" || getprop("ro.build.product") == "gtaxlwifi", ui_print("✓ Device: gtaxlwifi"), abort("✗ This module is for gtaxlwifi (SM-T580/585) only."));
+ifelse(getprop("ro.build.version.release") >= "14", ui_print("✓ Android 14+"), ui_print("⚠ Built for Android 14"));
+ui_print(" ");
+ui_print("Module installed. Reboot to activate.");
+ui_print("**************************************************");

@@ -1,0 +1,8 @@
+﻿runtime_resource_overlay {
+    name: "SE95SettingsOverlay",
+    package_name: "com.android.settings",
+    sdk_version: "current",
+    cert: "platform",
+    resources: ["res"],
+    overrides: ["Settings"],
+}

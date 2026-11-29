@@ -1,0 +1,8 @@
+﻿runtime_resource_overlay {
+    name: "SE95FrameworkOverlay",
+    package_name: "android",
+    sdk_version: "current",
+    cert: "platform",
+    resources: ["res"],
+    overrides: ["framework-res"],
+}

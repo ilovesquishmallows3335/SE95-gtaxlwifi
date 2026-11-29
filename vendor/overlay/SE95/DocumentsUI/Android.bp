@@ -1,0 +1,8 @@
+﻿runtime_resource_overlay {
+    name: "SE95DocumentsUIOverlay",
+    package_name: "com.android.documentsui",
+    sdk_version: "current",
+    cert: "platform",
+    resources: ["res"],
+    overrides: ["DocumentsUI"],
+}

@@ -1,0 +1,28 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Material" parent="Theme.Sec" />
+    <style name="Theme.Material.Light" parent="Theme.Sec.Light" />
+    <style name="Theme.Material.NoActionBar" parent="Theme.Sec.NoActionBar" />
+    <style name="Theme.DeviceDefault" parent="Theme.Sec" />
+    <style name="Theme.DeviceDefault.Light" parent="Theme.Sec.Light" />
+    <style name="Theme.Sec" parent="Theme.Holo">
+        <item name="colorPrimary">@color/sec_primary</item>
+        <item name="colorPrimaryDark">@color/sec_primary_dark</item>
+        <item name="colorAccent">@color/sec_accent</item>
+        <item name="android:windowBackground">@color/sec_bg_dark</item>
+        <item name="android:colorBackground">@color/sec_bg_dark</item>
+        <item name="android:textColorPrimary">@color/sec_text_primary</item>
+        <item name="android:textColorSecondary">@color/sec_text_secondary</item>
+        <item name="android:buttonStyle">@style/Widget.Sec.Button</item>
+        <item name="android:editTextStyle">@style/Widget.Sec.EditText</item>
+    </style>
+    <style name="Theme.Sec.Light" parent="Theme.Holo.Light">
+        <item name="colorPrimary">@color/sec_primary</item>
+        <item name="colorPrimaryDark">@color/sec_primary_dark</item>
+        <item name="colorAccent">@color/sec_accent</item>
+    </style>
+    <style name="Theme.Sec.NoActionBar" parent="Theme.Sec">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+</resources>

@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="qs_tile_background">@color/sec_bg_card</color>
+    <color name="qs_tile_icon_color">@color/sec_text_primary</color>
+    <color name="qs_tile_active_background">@color/sec_primary</color>
+    <color name="qs_tile_active_icon_color">@color/sec_text_primary</color>
+    <color name="status_bar_background">@color/sec_bg_dark</color>
+    <color name="nav_bar_background">@color/sec_bg_dark</color>
+</resources>

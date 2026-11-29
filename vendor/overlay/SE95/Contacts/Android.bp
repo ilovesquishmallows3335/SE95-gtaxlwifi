@@ -1,0 +1,8 @@
+﻿runtime_resource_overlay {
+    name: "SE95ContactsOverlay",
+    package_name: "com.android.contacts",
+    sdk_version: "current",
+    cert: "platform",
+    resources: ["res"],
+    overrides: ["Contacts"],
+}

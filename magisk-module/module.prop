@@ -1,0 +1,7 @@
+﻿id=se95-theme
+name=Samsung Experience 9.5 Theme
+version=1.0
+versionCode=1
+author=YourName
+description=SE 9.5 theme for LineageOS 24 (gtaxlwifi) - status bar, QS, nav bar, settings, fonts, bootanimation
+minMagisk=25000

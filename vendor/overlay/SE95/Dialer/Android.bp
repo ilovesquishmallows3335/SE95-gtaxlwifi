@@ -1,0 +1,8 @@
+﻿runtime_resource_overlay {
+    name: "SE95DialerOverlay",
+    package_name: "com.android.dialer",
+    sdk_version: "current",
+    cert: "platform",
+    resources: ["res"],
+    overrides: ["Dialer"],
+}

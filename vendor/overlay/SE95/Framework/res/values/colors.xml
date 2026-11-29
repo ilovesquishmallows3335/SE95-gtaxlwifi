@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sec_primary">#FF00BFA5</color>
+    <color name="sec_primary_dark">#FF008F7A</color>
+    <color name="sec_accent">#FF00E676</color>
+    <color name="sec_bg_dark">#FF1A1A1A</color>
+    <color name="sec_bg_card">#FF242424</color>
+    <color name="sec_text_primary">#FFFFFFFF</color>
+    <color name="sec_text_secondary">#FFB3FFFFFF</color>
+    <color name="colorPrimary">@color/sec_primary</color>
+    <color name="colorPrimaryDark">@color/sec_primary_dark</color>
+    <color name="colorAccent">@color/sec_accent</color>
+    <color name="colorPrimaryContainer">@color/sec_primary_dark</color>
+    <color name="colorSecondaryContainer">@color/sec_bg_dark</color>
+    <color name="colorSurface">@color/sec_bg_card</color>
+    <color name="colorOnSurface">@color/sec_text_primary</color>
+    <color name="colorOnPrimary">@color/sec_text_primary</color>
+    <color name="colorError">#FFCF6679</color>
+</resources>
