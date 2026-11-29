@@ -6,9 +6,9 @@
     <style name="Theme.DeviceDefault" parent="Theme.Sec" />
     <style name="Theme.DeviceDefault.Light" parent="Theme.Sec.Light" />
     <style name="Theme.Sec" parent="@android:style/Theme.Holo">
-        <item name="colorPrimary">@color/sec_primary</item>
-        <item name="colorPrimaryDark">@color/sec_primary_dark</item>
-        <item name="colorAccent">@color/sec_accent</item>
+        <item name="android:colorPrimary">@color/sec_primary</item>
+        <item name="android:colorPrimaryDark">@color/sec_primary_dark</item>
+        <item name="android:colorAccent">@color/sec_accent</item>
         <item name="android:windowBackground">@color/sec_bg_dark</item>
         <item name="android:colorBackground">@color/sec_bg_dark</item>
         <item name="android:textColorPrimary">@color/sec_text_primary</item>
@@ -17,9 +17,9 @@
         <item name="android:editTextStyle">@style/Widget.Sec.EditText</item>
     </style>
     <style name="Theme.Sec.Light" parent="@android:style/Theme.Holo.Light">
-        <item name="colorPrimary">@color/sec_primary</item>
-        <item name="colorPrimaryDark">@color/sec_primary_dark</item>
-        <item name="colorAccent">@color/sec_accent</item>
+        <item name="android:colorPrimary">@color/sec_primary</item>
+        <item name="android:colorPrimaryDark">@color/sec_primary_dark</item>
+        <item name="android:colorAccent">@color/sec_accent</item>
     </style>
     <style name="Theme.Sec.NoActionBar" parent="Theme.Sec">
         <item name="android:windowActionBar">false</item>
