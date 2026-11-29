@@ -16,7 +16,7 @@ jobs:
       - name: Init source (depth=1)
         run: |
           mkdir -p ~/rom && cd ~/rom
-          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 --partial-clone --clone-filter=blob:limit=10M
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1
 
       - name: Add device tree
         run: |
@@ -30,10 +30,10 @@ jobs:
           </manifest>
           EOF
 
-      - name: Sync only required projects
+      - name: Sync required projects
         run: |
           cd ~/rom
-          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune -c \
+          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune \
             frameworks/base \
             packages/apps/SystemUI \
             build/soong \
