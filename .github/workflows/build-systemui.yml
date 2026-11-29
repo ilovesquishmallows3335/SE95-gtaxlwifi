@@ -25,7 +25,6 @@ jobs:
           cat > .repo/local_manifests/gtaxlwifi.xml << "EOF"
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <remote name="github" fetch="https://github.com" />
             <project path="device/samsung/gtaxlwifi" name="alessandro-fontana/android_device_samsung_gtaxlwifi"
                      remote="github" revision="lineage-24.0" />
           </manifest>
