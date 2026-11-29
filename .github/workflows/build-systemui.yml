@@ -1,4 +1,4 @@
-name: Build SE95 SystemUI Overlay
+name: Build SE95 SystemUI Overlay (Patch Prebuilt)
 
 on:
   workflow_dispatch:
@@ -6,55 +6,107 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install repo
-        run: sudo apt-get update && sudo apt-get install -y repo
-
-      - name: Init source (depth=1)
+      - name: Install tools
         run: |
-          mkdir -p ~/rom && cd ~/rom
-          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1
+          sudo apt-get update && sudo apt-get install -y \
+            android-sdk-platform-tools-common \
+            unzip \
+            curl \
+            python3 \
+            openjdk-17-jdk-headless
 
-      - name: Add device tree
+      - name: Download LineageOS 24 recovery/image
+        run: |
+          mkdir -p ~/rom
+          cd ~/rom
+          # Try to download latest LineageOS 24 build for gtaxlwifi
+          # LineageOS downloads: https://download.lineageos.org/gtaxlwifi
+          LATEST_URL=$(curl -s https://download.lineageos.org/gtaxlwifi | grep -o 'https://mirrorbits.lineageos.org/full/gtaxlwifi/[^"]*\.zip' | head -1)
+          if [ -z "$LATEST_URL" ]; then
+            echo "Could not find download URL, using fallback"
+            LATEST_URL="https://mirrorbits.lineageos.org/full/gtaxlwifi/lineage-24.0-$(date +%Y%m%d)-nightly-gtaxlwifi-signed.zip"
+          fi
+          echo "Downloading: $LATEST_URL"
+          curl -L -o lineage.zip "$LATEST_URL" || {
+            echo "Download failed, trying older build..."
+            curl -L -o lineage.zip "https://mirrorbits.lineageos.org/full/gtaxlwifi/lineage-24.0-20241201-nightly-gtaxlwifi-signed.zip"
+          }
+
+      - name: Extract SystemUI from ROM
         run: |
           cd ~/rom
-          mkdir -p .repo/local_manifests
-          cat > .repo/local_manifests/gtaxlwifi.xml << "EOF"
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
-            <project path="device/samsung/gtaxlwifi" name="alessandro-fontana/android_device_samsung_gtaxlwifi"
-                     remote="github" revision="lineage-24.0" />
-          </manifest>
-          EOF
+          unzip -o lineage.zip
+          # Find the system image
+          SYSTEM_IMG=$(find . -name "system*.img" -o -name "super*.img" | head -1)
+          if [ -z "$SYSTEM_IMG" ]; then
+            echo "No system image found, listing contents:"
+            find . -type f -name "*.img" | head -20
+            exit 1
+          fi
+          echo "Found system image: $SYSTEM_IMG"
 
-      - name: Sync required projects
+          # Extract SystemUI.apk using simg2img and mount or extract directly
+          # For simplicity, use 7zip if available or extract from payload
+          if command -v 7z &> /dev/null; then
+            7z x "$SYSTEM_IMG" -oextracted system/product/overlay/ 2>/dev/null || true
+            7z x "$SYSTEM_IMG" -oextracted system/system/product/overlay/ 2>/dev/null || true
+          fi
+
+          # Find SystemUI.apk
+          SYSUI_APK=$(find extracted -name "SystemUI*.apk" | head -1)
+          if [ -z "$SYSUI_APK" ]; then
+            echo "SystemUI.apk not found in image, trying payload.bin extraction..."
+            PAYLOAD=$(find . -name "payload.bin" | head -1)
+            if [ -n "$PAYLOAD" ]; then
+              python3 -c "
+import sys
+sys.path.insert(0, '/usr/lib/python3/dist-packages')
+from update_payload_extractor import extract
+extract('$PAYLOAD', 'extracted')
+"
+              SYSUI_APK=$(find extracted -name "SystemUI*.apk" | head -1)
+            fi
+          fi
+
+          if [ -z "$SYSUI_APK" ]; then
+            echo "ERROR: Could not find SystemUI.apk"
+            find extracted -type f -name "*.apk" | head -20
+            exit 1
+          fi
+          echo "Found SystemUI: $SYSUI_APK"
+          cp "$SYSUI_APK" systemui-base.apk
+
+      - name: Apply SE95 overlay using aapt2
         run: |
           cd ~/rom
-          repo sync -j$(nproc) --current-branch --no-tags --no-clone-bundle --prune \
-            frameworks/base \
-            packages/apps/SystemUI \
-            build/soong \
-            prebuilts/clang/host/linux-x86 \
-            prebuilts/ninja/linux-x86 \
-            prebuilts/build-tools \
-            prebuilts/rust/linux-x86
+          # Create overlay APK from our resources
+          mkdir -p overlay-resources
+          cp -r ${{ github.workspace }}/vendor/overlay/SE95/SystemUI/* overlay-resources/
 
-      - name: Copy overlay source
-        run: cp -r ${{ github.workspace }}/vendor/overlay/SE95/SystemUI ~/rom/vendor/overlay/
+          # Build overlay APK
+          aapt2 compile --dir overlay-resources/res -o overlay-compiled.flata
+          aapt2 link -o se95-overlay.apk \
+            --manifest overlay-resources/AndroidManifest.xml \
+            -I $(find /usr -name "android.jar" 2>/dev/null | head -1) \
+            overlay-compiled.flata
 
-      - name: Build SystemUI overlay
-        run: |
-          cd ~/rom
-          source build/envsetup.sh
-          lunch lineage_gtaxlwifi-userdebug
-          mka SE95SystemUIOverlay -j$(nproc)
+          # Verify overlay
+          aapt2 dump resources se95-overlay.apk | head -30
 
-      - name: Upload artifact
+      - name: Upload overlay artifact
         uses: actions/upload-artifact@v4
         with:
           name: SE95SystemUIOverlay
-          path: out/target/product/gtaxlwifi/product/overlay/SE95SystemUIOverlay/
+          path: ~/rom/se95-overlay.apk
+          retention-days: 30
+
+      - name: Also upload base SystemUI for reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: SystemUI-Base
+          path: ~/rom/systemui-base.apk
           retention-days: 30
